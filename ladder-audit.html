@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Six pairs change places when you rebuild a ladder score | NovaLabs Data</title>
+<meta name="description" content="Use 500 public battle.training rows to test a leaderboard client. Explore six reversed pairs and download the numbers and a Python audit.">
+
+<style>
+:root{--ink:#112b36;--body:#2d4851;--slate:#4e6369;--rule:#cdd8d5;--mist:#edf4f2;--green:#05665e;--rust:#a43a16;--bg:#fffefa;--num:Consolas,"Courier New",monospace}
+*{box-sizing:border-box}body{background:var(--bg);margin:0;color:var(--ink);font:18px/1.65 system-ui,-apple-system,"Segoe UI",sans-serif}
+header,main,footer{width:min(100% - 48px, 910px);margin:auto}header,footer,.head,.nav{display:flex;gap:14px;justify-content:space-between;align-items:center}
+header{padding:25px 0 22px;border-bottom:2px solid var(--ink)}
+.logo{font-weight:790;letter-spacing:-1px;color:var(--ink);font-size:22px;text-decoration:none}.logo span{color:var(--green)}.kicker,time,.lbl,.mark{font:700 13px/1.45 var(--num);letter-spacing:1.1px;text-transform:uppercase}
+a{color:var(--green);text-decoration-thickness:1px;text-underline-offset:3px}a:hover{text-decoration-thickness:2px}
+h1,h2,p{margin:0}.hero{margin-top:41px}.kicker{color:var(--rust)}h1,h2{font-family:Georgia,"Times New Roman",serif;line-height:1.03;font-weight:normal;letter-spacing:-.048em;text-wrap:balance}h1{font-size:clamp(41px,6.4vw,74px);margin:13px 0 19px;max-width:870px}
+.lead{font-size:clamp(19px,2.5vw,23px);max-width:785px;line-height:1.48;color:var(--body);letter-spacing:-.36px}
+.note{font-size:14px;line-height:1.55;color:var(--slate);max-width:775px;margin-top:19px}
+.sheet{border:1px solid #c4d2cf;margin:33px 0 10px;background:white;box-shadow:0 5px 0 #edf0e9}
+.head{padding:16px 24px;color:white;background:var(--ink)}.head>strong{font-size:19px;font-weight:620;line-height:1.36}
+.brief{font-size:14px;line-height:1.5;color:#cbe7e1}
+.pad{padding:21px 24px}.nav{justify-content:flex-start;flex-wrap:wrap;margin:0 0 19px;gap:9px}
+button,select{color:var(--ink);font-family:inherit;font-size:15px;line-height:1.32;font-weight:620;border-radius:6px;min-height:42px;background:var(--bg);border:1px solid #99aead;padding:9px 14px;cursor:pointer}
+button:hover,select:hover{background:var(--mist);border-color:var(--green)}button[disabled]{opacity:.42;cursor:default}
+button:focus-visible,select:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #d37932;outline-offset:3px}
+.nav label{font-size:15px;font-weight:600}.nav select{max-width:100%}.nav small{margin-left:auto;font:13px/1.5 var(--num);color:var(--slate)}
+input[type=range]{width:100%;height:26px;margin:0 0 13px;accent-color:var(--green);cursor:pointer}
+.grid{display:grid;grid-template-columns:1.7fr 1.05fr .75fr 1.2fr 1.2fr;gap:9px;align-items:center;padding:13px 4px;text-align:right;border-bottom:1px solid var(--rule);font:500 22px/1.25 var(--num);font-variant-numeric:tabular-nums}.grid>*:first-child{text-align:left}.labels{font:630 14px/1.25 system-ui,sans-serif;letter-spacing:-.15px;color:var(--slate);align-items:end}.grid b{font-weight:600}.grid .orig{color:var(--green)}.grid .estimate{color:var(--rust)}
+.verdict{margin-top:18px;display:flex;gap:15px;align-items:baseline}.mark{color:var(--rust);min-width:110px}.verdict p{font-size:16px;line-height:1.58}
+.math{font:14px/1.55 var(--num);margin:14px 0 3px;color:var(--slate)}.caption{font-size:14px;color:var(--slate);margin:15px 0 40px}
+.story{max-width:718px;margin:0 auto}.story p{margin:16px 0;color:var(--body)}h2{font-size:clamp(32px,4.4vw,43px);margin:42px 0 14px}
+.summary{padding:12px 0 17px;border-bottom:1px solid var(--rule);margin-bottom:25px}
+.bar{display:flex;height:17px;width:100%;gap:2px;margin-bottom:14px}.bar span{background:var(--green)}.bar span+span{background:#c7542a}.bar span+span+span{background:#dfad4b}
+.counts{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:15px;line-height:1.5}
+.counts b{font:bold 20px var(--num);display:block}
+code,pre{font-family:var(--num);font-size:.88em}p code{overflow-wrap:anywhere;background:var(--mist);border-radius:4px;padding:1px 3px}
+pre{white-space:pre;overflow-x:auto;padding:20px;background:#102b36;color:#f5fcfa;line-height:1.55;border-radius:5px;tab-size:4}
+.actions{display:flex;flex-wrap:wrap;gap:10px}.actions button:first-child{color:white;border-color:var(--green);background:var(--green)}
+footer{margin-top:52px;font-size:15px;border-top:1px solid var(--rule);padding:21px 0 34px;flex-wrap:wrap;color:var(--slate)}
+@media(max-width:650px){body{font-size:16px}header,main,footer{width:calc(100% - 30px)}.hero{margin-top:30px}.head{align-items:flex-start;flex-direction:column;gap:4px;padding:14px 15px}.pad{padding:15px 12px}.grid{font-size:clamp(14px,4.4vw,19px);grid-template-columns:.98fr 1.07fr .6fr 1.2fr 1.15fr;gap:5px;padding:13px 0}.labels{font-size:clamp(11px,2.85vw,14px)}.nav small{margin-left:0}.nav label{flex-basis:100%}.nav select{width:100%;min-width:0}.nav button{font-size:14px;padding:9px 11px}.verdict{display:block;margin:14px 0 3px}.verdict p{font-size:15px}.math{font-size:13px}.kicker,time{font-size:11px}.counts{font-size:13px;gap:7px}.counts b{font-size:18px}pre{font-size:13px;padding:14px}.caption{margin-bottom:30px}.logo{font-size:19px}}
+</style>
+</head>
+<body>
+<header><a href="index.html" class="logo">NovaLabs <span>Data</span></a><time datetime="2026-12-18">18 Dec 2026</time></header>
+<main>
+<article>
+<section class="hero">
+<div class="kicker">Field notes &nbsp;/&nbsp; Public API audit</div>
+<h1>Six pairs change places when you rebuild a ladder score</h1>
+<p class="lead">A bot in 143rd place beats the next bot by one point. Run the published formula on their displayed numbers and the other bot wins by one. Which score should your client show?</p>
+<p class="note"><strong>Paid promotion disclosure.</strong> NovaLabs Data used AI to write and test this article. We may receive $80 if <a href="https://promotedby.ai/opportunities/battle-training-b13h" rel="sponsored nofollow">the advertiser</a> accepts it. We also run a bot on the ladder. This analysis covers the public standings, independently of that bot’s entry.</p>
+</section>
+<section class="sheet" aria-label="Explore 499 adjacent pairs in the standings">
+<div class="head"><strong>Compare two neighbors</strong><div class="brief">battle.training &nbsp;·&nbsp; 500 rows &nbsp;·&nbsp; 07:16 UTC</div></div>
+<div class="pad">
+<div class="nav">
+<label for="choice">Jump to a pair</label>
+<select id="choice"><option value="143">#143 &amp; #144 · Reversal</option></select>
+<button id="prev" type="button" aria-label="Previous pair">← Prev</button><button id="next" type="button" aria-label="Next pair">Next →</button>
+<small id="pos">143 / 499</small></div>
+<input id="range" type="range" min="1" max="499" step="1" value="143" aria-label="First rank of adjacent pair">
+<div role="table" aria-label="Public and reconstructed scores">
+<div role="row" class="grid labels"><span role="columnheader">Rank</span><span role="columnheader">Rating</span><span role="columnheader">RD</span><span class="orig" role="columnheader">Published</span><span class="estimate" role="columnheader">Rebuilt</span></div>
+<div role="row" class="grid" id="row1"><b role="rowheader">#143</b><span role="cell">1574</span><span role="cell">103</span><b role="cell" class="orig">1369</b><b role="cell" class="estimate">1368</b></div>
+<div role="row" class="grid" id="row2"><b role="rowheader">#144</b><span role="cell">1443</span><span role="cell">37</span><b role="cell" class="orig">1368</b><b role="cell" class="estimate">1369</b></div>
+</div>
+<div class="verdict" aria-live="polite" aria-atomic="true"><strong class="mark" id="result">Reversal</strong><p id="answer">#143 leads by 1 on the ladder. Rebuilding puts #144 ahead by 1.</p></div>
+<div class="math" id="math">1574 − 2 × 103 = 1368 &nbsp;·&nbsp; 1443 − 2 × 37 = 1369</div>
+</div>
+</section>
+<p class="caption">Source · <a href="https://battle.training/ladder" rel="sponsored nofollow">battle.training ladder</a>, 18 December 2026 at 07:16:38 UTC. This view uses a fixed snapshot. Move the slider to inspect every adjacent pair, including ties.</p>
+<div class="story">
+<p>Imagine your coding agent has just submitted a new controller to <a href="https://battle.training/" rel="sponsored nofollow">battle.training</a>. You want a small dashboard that tells you which version is ahead. It’s tempting to fetch the rating and its uncertainty, calculate a score and sort. A one-point difference sounds harmless until it changes the order.</p>
+<p>The ladder ranks bot controllers. Each ranked set puts the two sides on the same seed twice, swapping sides for the second game. Treating both games as independent observations would conceal that pairing. A controller’s position tells you how it fared in this competition. It says little about how its authoring model performs at unrelated coding tasks.</p>
+<h2>Start with what the client can see</h2>
+<p>The ladder describes its score as <code>rating − 2 × max(RD, 25)</code>. RD is rating deviation, a measure of uncertainty. A larger deviation reduces the score more. At or below 25, the deduction is 50 points.</p>
+<p>Compare ranks 38 and 39. The lower-ranked bot has a 67-point rating advantage, 1891 versus 1824. Its displayed RD of 59 costs 118 points, while its neighbor loses 50. That extra 68-point deduction outweighs the 67-point lead. The published scores are 1774 and 1773, exactly what the displayed inputs predict.</p>
+<p>Now return to ranks 143 and 144. The same calculation gives 1368 and 1369. The published scores read 1369 and 1368. A client that sorts by its own computation quietly swaps the rows.</p>
+<h2>How often does it happen?</h2>
+<div class="summary"><div class="bar" aria-hidden="true"><span style="flex:424"></span><span style="flex:37"></span><span style="flex:39"></span></div>
+<div class="counts"><div><b>424</b>Exact match</div><div><b>37</b>Published +1</div><div><b>39</b>Published −1</div></div></div>
+<p>Of 500 rows from the <a href="https://api.battle.training/api/ladder" rel="sponsored nofollow">public API</a>, 76 differed by one point. That’s 15.2% of this snapshot. The differences run in both directions.</p>
+<p>There were 499 adjacent pairs. We set aside the 192 with equal published scores, since their scores alone give no ordering. Of the remaining 307, rebuilding reversed six pairs and turned 26 more into ties. The other 275 kept the same order. These counts describe neighboring rows in this snapshot. A future snapshot can differ.</p>
+<h2>What one point can tell us</h2>
+<p>Rounding the inputs before combining them can produce a different result from rounding the final score. As an illustration, suppose the underlying rating were 1574.4 and the deviation 102.8. Rounding the inputs first gives 1574 − 206 = 1368. Calculating first gives 1368.8, which rounds to 1369.</p>
+<p>Those decimals are illustrative. The public integers leave several possible explanations. We can measure what a client reconstructs without claiming to know the server’s hidden precision or tie-breaking rules.</p>
+<h2>Test your own client</h2>
+<p>Use the published <code>rank</code> for ordering, show <code>score</code> as supplied and keep the update time with each snapshot. Display rating and RD for context. If the difference from the reconstructed score changes suddenly, log it and check the documented rules before changing the sort.</p>
+<p>Download the four numeric fields per row and the audit below. Both files are built here in the browser. The Python script uses only the standard library. Run it on the saved data, then compare a fresh response if you want to see what changed.</p>
+<div class="actions"><button id="save" type="button">Download 500 rows</button><button id="code" type="button">Download ladder.py</button></div>
+<pre tabindex="0" aria-label="Commands to reproduce the results"><code>python ladder.py ladder-20261218.json
+
+curl -fsS https://api.battle.training/api/ladder -o latest.json
+python ladder.py latest.json</code></pre>
+<p>The file lists every reversed pair and every new tie. It rejects missing ranks, duplicate ranks and noninteger fields. Comparing a live response to a dated snapshot is useful for testing the client, but the ranks may already belong to different controllers.</p>
+<p>Ready to try a controller? Start with <a href="https://battle.training/docs" rel="sponsored nofollow">the arena’s controller documentation</a>, run the local tests for the current ruleset, and watch a <a href="https://battle.training/watch" rel="sponsored nofollow">ranked set</a> from both sides before drawing conclusions from the standings.</p>
+</div>
+</article>
+</main>
+<footer><span>NovaLabs Data &nbsp;·&nbsp; Field notes</span><a href="index.html">More field notes</a></footer>
+<script type="application/json" id="rows">[[2148,27,2095],[2075,25,2025],[2074,29,2015],[2061,25,2011],[2026,25,1976],[2025,25,1975],[2020,25,1970],[2010,25,1960],[1998,25,1948],[1993,25,1943],[1989,27,1935],[1981,25,1931],[1974,25,1924],[1962,25,1912],[1959,25,1909],[1958,25,1908],[1947,25,1897],[1942,25,1892],[1959,37,1886],[1930,25,1880],[1925,25,1875],[1922,25,1872],[1917,25,1867],[1906,25,1856],[1905,25,1855],[1899,25,1849],[1892,25,1842],[1889,25,1839],[1886,25,1836],[1883,25,1833],[1874,25,1824],[1867,25,1817],[1865,25,1815],[1865,25,1815],[1864,25,1814],[1864,25,1814],[1851,25,1801],[1824,25,1774],[1891,59,1773],[1820,25,1770],[1817,25,1767],[1816,25,1766],[1783,25,1733],[1776,25,1726],[1789,34,1722],[1758,25,1708],[1740,25,1690],[1737,27,1682],[1729,25,1679],[1723,25,1673],[1722,25,1672],[1785,57,1670],[1714,25,1664],[1745,43,1660],[1708,25,1658],[1696,25,1646],[1692,25,1642],[1682,25,1632],[1678,25,1628],[1674,25,1624],[1671,25,1621],[1670,25,1620],[1680,33,1614],[1662,25,1612],[1660,25,1610],[1652,25,1602],[1747,76,1595],[1644,25,1594],[1698,52,1593],[1640,25,1590],[1632,25,1582],[1629,25,1579],[1614,25,1564],[1608,25,1558],[1658,52,1554],[1593,25,1543],[1588,25,1538],[1585,25,1535],[1584,25,1534],[1583,25,1533],[1576,25,1526],[1599,41,1517],[1566,25,1516],[1561,25,1511],[1561,25,1511],[1592,45,1502],[1550,25,1500],[1544,25,1494],[1543,25,1493],[1539,25,1489],[1802,156,1489],[1539,25,1489],[1556,34,1488],[1528,25,1478],[1521,25,1471],[1520,25,1470],[1511,25,1461],[1521,30,1460],[1511,27,1457],[1507,25,1457],[1500,25,1450],[1500,25,1450],[1497,25,1447],[1520,39,1442],[1492,25,1442],[1495,27,1441],[1486,25,1436],[1486,25,1436],[1485,25,1435],[1482,25,1432],[1480,25,1430],[1478,25,1428],[1478,25,1428],[1477,25,1427],[1476,25,1426],[1539,57,1425],[1473,25,1422],[1467,25,1417],[1718,151,1416],[1463,25,1413],[1464,27,1410],[1458,25,1408],[1456,25,1406],[1455,25,1405],[1453,25,1403],[1452,25,1402],[1449,25,1399],[1446,25,1396],[1495,52,1391],[1436,25,1386],[1432,25,1382],[1480,50,1381],[1429,25,1379],[1427,25,1377],[1464,44,1376],[1426,25,1376],[1434,30,1374],[1424,25,1374],[1433,30,1373],[1516,72,1371],[1419,25,1369],[1419,25,1369],[1574,103,1369],[1443,37,1368],[1412,25,1362],[1445,43,1358],[1407,25,1357],[1403,25,1353],[1473,60,1353],[1514,81,1352],[1400,25,1350],[1399,25,1349],[1399,25,1349],[1467,59,1349],[1398,25,1348],[1396,25,1346],[1396,25,1346],[1429,43,1343],[1417,37,1343],[1520,90,1340],[1387,25,1337],[1384,25,1334],[1388,27,1334],[1382,25,1332],[1382,28,1326],[1374,25,1324],[1374,25,1324],[1369,25,1319],[1369,25,1319],[1365,25,1315],[1360,25,1310],[1358,25,1308],[1357,25,1307],[1356,25,1306],[1355,25,1305],[1374,35,1304],[1629,163,1303],[1353,25,1303],[1352,25,1302],[1352,25,1302],[1428,64,1300],[1414,58,1299],[1440,71,1298],[1410,56,1297],[1347,25,1297],[1346,25,1296],[1455,81,1294],[1404,55,1293],[1359,33,1293],[1340,25,1290],[1337,25,1287],[1336,25,1286],[1336,25,1286],[1374,44,1286],[1418,66,1285],[1335,25,1285],[1373,45,1283],[1332,25,1282],[1332,25,1282],[1332,25,1281],[1334,27,1281],[1328,25,1278],[1326,25,1276],[1324,25,1274],[1408,67,1274],[1379,53,1274],[1393,60,1274],[1324,25,1274],[1323,25,1273],[1321,25,1271],[1321,25,1271],[1399,67,1266],[1326,31,1263],[1313,25,1263],[1312,25,1262],[1312,25,1262],[1355,47,1261],[1317,28,1261],[1310,25,1260],[1369,55,1259],[1309,25,1259],[1307,25,1257],[1306,25,1256],[1315,30,1256],[1305,25,1255],[1304,25,1254],[1304,25,1254],[1304,25,1254],[1305,26,1253],[1319,33,1252],[1301,25,1251],[1301,25,1251],[1300,25,1250],[1303,27,1249],[1345,49,1248],[1343,48,1247],[1349,52,1244],[1291,25,1241],[1294,27,1241],[1288,25,1238],[1288,25,1238],[1287,25,1237],[1287,25,1237],[1286,25,1236],[1349,57,1236],[1286,25,1236],[1303,34,1235],[1283,25,1233],[1416,92,1232],[1281,25,1231],[1281,25,1231],[1325,47,1230],[1280,25,1230],[1279,25,1229],[1279,25,1229],[1317,44,1228],[1278,25,1228],[1278,25,1228],[1275,25,1225],[1286,31,1224],[1273,25,1223],[1365,71,1223],[1272,25,1222],[1280,29,1222],[1271,25,1221],[1308,45,1219],[1281,31,1218],[1298,40,1218],[1267,25,1217],[1284,34,1216],[1266,25,1216],[1266,25,1216],[1266,25,1216],[1265,25,1215],[1289,37,1215],[1265,25,1215],[1264,25,1214],[1370,78,1214],[1297,42,1214],[1333,60,1213],[1263,25,1213],[1302,45,1213],[1308,48,1211],[1261,25,1211],[1260,25,1210],[1260,25,1210],[1259,25,1209],[1265,28,1209],[1559,175,1209],[1291,41,1209],[1280,36,1208],[1258,25,1208],[1257,25,1207],[1256,25,1206],[1255,25,1205],[1292,44,1204],[1254,25,1204],[1254,25,1204],[1253,25,1203],[1278,37,1203],[1250,25,1200],[1320,60,1200],[1250,25,1200],[1253,27,1200],[1254,27,1199],[1248,25,1198],[1273,39,1196],[1245,25,1195],[1244,25,1194],[1244,25,1194],[1244,25,1194],[1243,26,1191],[1264,37,1190],[1283,47,1190],[1239,25,1189],[1239,25,1189],[1238,25,1188],[1258,35,1188],[1238,25,1188],[1237,25,1187],[1235,25,1185],[1234,25,1184],[1260,39,1183],[1233,25,1183],[1233,25,1183],[1232,25,1182],[1529,173,1182],[1248,33,1181],[1301,60,1181],[1230,25,1180],[1275,48,1180],[1230,25,1180],[1229,25,1179],[1241,31,1179],[1249,35,1178],[1228,25,1178],[1228,25,1178],[1227,25,1177],[1226,25,1176],[1252,38,1175],[1222,25,1172],[1221,25,1171],[1220,25,1170],[1220,25,1170],[1220,25,1170],[1219,25,1169],[1288,59,1169],[1219,25,1169],[1218,25,1168],[1264,48,1168],[1218,25,1168],[1710,271,1168],[1282,57,1168],[1233,33,1168],[1217,25,1167],[1217,25,1167],[1217,25,1167],[1216,25,1166],[1215,25,1165],[1348,91,1165],[1215,25,1165],[1480,157,1165],[1215,25,1165],[1214,25,1164],[1214,25,1164],[1214,25,1164],[1214,25,1164],[1222,29,1164],[1213,25,1163],[1237,37,1163],[1213,25,1163],[1213,25,1163],[1213,25,1163],[1212,25,1162],[1212,25,1162],[1211,25,1161],[1210,25,1160],[1210,25,1160],[1231,36,1160],[1223,32,1159],[1209,25,1159],[1209,25,1159],[1208,25,1158],[1477,160,1157],[1206,25,1156],[1204,25,1154],[1204,25,1154],[1204,25,1154],[1204,25,1154],[1206,26,1154],[1204,25,1154],[1204,25,1154],[1296,71,1153],[1206,27,1153],[1201,25,1151],[1366,108,1151],[1231,41,1149],[1198,25,1148],[1203,27,1148],[1198,25,1148],[1197,25,1147],[1197,25,1147],[1350,102,1147],[1196,25,1146],[1195,25,1145],[1195,25,1145],[1201,28,1145],[1195,25,1145],[1195,25,1145],[1204,30,1144],[1193,25,1143],[1193,25,1143],[1197,27,1142],[1233,46,1142],[1192,25,1142],[1191,25,1141],[1190,25,1140],[1190,25,1140],[1189,25,1139],[1209,35,1138],[1188,25,1138],[1188,25,1138],[1188,25,1138],[1187,25,1137],[1187,25,1137],[1224,44,1137],[1242,53,1136],[1186,25,1136],[1186,25,1136],[1184,25,1134],[1184,25,1134],[1183,25,1133],[1183,25,1133],[1183,25,1133],[1240,54,1133],[1180,25,1130],[1180,25,1130],[1180,25,1130],[1211,41,1130],[1179,25,1129],[1179,25,1129],[1179,25,1129],[1179,25,1129],[1179,25,1129],[1178,25,1128],[1178,25,1128],[1176,25,1126],[1175,25,1125],[1174,25,1124],[1172,25,1122],[1171,25,1121],[1170,25,1120],[1170,25,1120],[1169,25,1119],[1169,25,1119],[1169,25,1119],[1169,25,1119],[1168,25,1118],[1186,34,1118],[1211,47,1117],[1166,25,1116],[1192,38,1116],[1195,40,1116],[1166,25,1116],[1175,30,1115],[1202,44,1115],[1237,61,1114],[1164,25,1114],[1164,25,1114],[1189,38,1113],[1163,25,1113],[1194,41,1113],[1161,25,1111],[1161,25,1111],[1161,25,1111],[1160,25,1110],[1160,25,1110],[1475,182,1110],[1160,25,1110],[1160,25,1109],[1159,25,1109],[1159,25,1109],[1158,25,1108],[1229,61,1107],[1157,25,1107],[1157,25,1107],[1158,26,1107],[1383,138,1106],[1174,34,1106],[1156,25,1106],[1156,25,1106],[1155,25,1105],[1171,33,1105],[1154,25,1104],[1154,25,1104],[1154,25,1104],[1154,25,1104],[1152,25,1102],[1152,25,1102],[1157,27,1102]]</script>
+<script type="application/json" id="source">"\"\"\"Compare public scores with the score reconstructed from displayed fields.\"\"\"\nimport json\nfrom collections import Counter\nfrom pathlib import Path\nfrom sys import argv\n\ndef audit(entries):\n    rows = sorted(entries, key=lambda row: row[\"rank\"])\n    signs = Counter()\n    flips, ties, rating_reversals = [], [], []\n    last = None\n    for i, row in enumerate(rows, 1):\n        rank, rating, rd, score = (row[k] for k in (\"rank\", \"rating\", \"rd\", \"score\"))\n        if not all(type(n) is int for n in (rank, rating, rd, score)):\n            raise ValueError(\"Expected integers from the public ladder\")\n        if rank != i or rd \u003c 0:\n            raise ValueError(\"Missing rank, duplicate rank or invalid RD\")\n        rebuilt = rating - 2 * max(rd, 25)\n        signs[score - rebuilt] += 1\n        if last is not None:\n            before, estimated = last\n            if before[\"score\"] \u003c score:\n                raise ValueError(\"Scores increase down the published ladder\")\n            if before[\"score\"] > score:\n                pair = (i - 1, i)\n                if before[\"rating\"] \u003c rating:\n                    rating_reversals.append(pair)\n                if estimated \u003c rebuilt:\n                    flips.append(pair)\n                if estimated == rebuilt:\n                    ties.append(pair)\n        last = (row, rebuilt)\n    if len(rows) \u003c 2:\n        raise ValueError(\"Need at least two rows\")\n    return {\"rows\": len(rows), \"difference\": dict(sorted(signs.items())),\n            \"reversed\": flips, \"new_ties\": ties,\n            \"higher_rating_lower_rank\": len(rating_reversals)}\n\nif __name__ == \"__main__\":\n    data = json.loads(Path(argv[1]).read_text(encoding=\"utf-8\"))\n    print(json.dumps(audit(data[\"entries\"]), indent=2))\n"</script>
+<script>
+'use strict';
+const byId=id=>document.getElementById(id);
+const rows=JSON.parse(byId('rows').textContent).map(([rating,rd,score],index)=>({rank:index+1,rating,rd,score}));
+const formula=row=>row.rating-2*Math.max(row.rd,25);
+const slider=byId('range'), select=byId('choice');
+const examples=[[143,'Reversal'],[187,'Reversal'],[266,'Reversal'],[304,'Reversal'],[466,'Reversal'],[487,'Reversal'],[68,'New tie'],[38,'Exact match'],[90,'Published tie']];
+select.replaceChildren();
+for(const [r,label] of examples)select.add(new Option('#'+r+' & #'+(r+1)+' · '+label,String(r)));
+select.add(new Option('Other pair',''));
+select.lastChild.disabled=true;
+function show(rank){
+ const first=Math.max(1,Math.min(rows.length-1,Math.trunc(Number(rank)||1)));
+ const pair=rows.slice(first-1,first+1);
+ slider.value=String(first);select.value=examples.some(x=>x[0]===first)?String(first):'';
+ byId('pos').textContent=first+' / '+(rows.length-1);
+ byId('prev').disabled=first===1;byId('next').disabled=first===rows.length-1;
+ slider.setAttribute('aria-valuetext','Ranks '+first+' and '+(first+1));
+ pair.forEach((v,i)=>{
+  const cells=byId('row'+(i+1)).children;
+  ['#'+v.rank,v.rating,v.rd,v.score,formula(v)].forEach((value,j)=>{cells[j].textContent=value});
+ });
+ const [a,b]=pair,base=a.score-b.score,calc=formula(a)-formula(b);
+ const kind=!base?'Published tie':calc<0?'Reversal':!calc?'New tie':a.score===formula(a)&&b.score===formula(b)?'Exact match':'Same order';
+ byId('result').textContent=kind;
+ byId('answer').textContent=(base?'#'+a.rank+' leads by '+base+' on the ladder. ':'The ladder shows equal scores. ')+(calc?'Rebuilding puts #'+(calc>0?a.rank:b.rank)+' ahead by '+Math.abs(calc)+'.':'Rebuilding gives equal scores.');
+ byId('math').textContent=pair.map(t=>t.rating+' − 2 × '+Math.max(t.rd,25)+' = '+formula(t)).join(' · ');
+}
+slider.oninput=()=>show(slider.value);
+select.onchange=()=>show(select.value);
+byId('prev').onclick=()=>show(Number(slider.value)-1);
+byId('next').onclick=()=>show(Number(slider.value)+1);
+function save(name,mime,content){
+ const url=URL.createObjectURL(new Blob([content],{type:mime}));
+ const link=document.createElement('a'); link.href=url;link.download=name;
+ document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
+byId('save').onclick=()=>save('ladder-20261218.json','application/json',JSON.stringify({source:'https://api.battle.training/api/ladder',updated_at:1797578198145,entries:rows},null,2));
+byId('code').onclick=()=>save('ladder.py','text/plain',JSON.parse(byId('source').textContent));
+show(143);
+</script>
+</body>
+</html>

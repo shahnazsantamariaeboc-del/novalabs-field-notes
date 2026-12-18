@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Run two small experiments on duplicate messages and rounded rankings. Read an annotated LangChain.js integration log.">
+<title>Field notes on data integrity · NovaLabs Data</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#faf9f5;color:#1e2b2b;font:1rem/1.58 system-ui,sans-serif}
+main,header,footer{width:min(94%,63rem);margin:auto;padding-inline:clamp(.45rem,3vw,2.6rem)}
+header,footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:1rem;font:600 .84rem/1.45 system-ui;letter-spacing:.025em}
+header{padding-block:1.4rem;border-bottom:1px solid}footer{padding-block:2.1rem;border-top:1px solid;color:#47534f}
+header b{display:flex;align-items:center;gap:.6rem}header b:before{content:'';width:1.05rem;height:1.05rem;border-radius:50%;background:linear-gradient(90deg,#006359 48%,transparent 48% 55%,#c9542d 55%);transform:rotate(30deg)}
+a{color:#005d52;text-decoration-thickness:1.3px;text-underline-offset:.19em}a:hover{color:#993510}a:focus-visible{outline:3px solid #a03f10;outline-offset:4px}
+h1,h2{font-family:Georgia,serif;font-weight:400;text-wrap:balance;line-height:1.08;margin:0}h1{max-width:14em;font-size:clamp(2.6rem,6.6vw,5rem);letter-spacing:-.04em;margin:clamp(2.7rem,8vw,5.8rem) 0 1.35rem}
+.intro{max-width:41rem;margin:0 0 3.7rem;font-size:1.12rem}
+article{display:grid;grid-template-columns:3rem 1fr 10rem;gap:1.5rem;padding:2.1rem 0;border-top:1px solid #acb4ac}
+article h2{font-size:clamp(1.55rem,3.8vw,2.15rem);letter-spacing:-.023em}article p{margin:1rem 0 .6rem;max-width:42rem}
+article small,section p{color:#47534f}article small{display:block;font-size:.85rem}article>b{font:1rem/1.5 ui-monospace,monospace;color:#913615}
+figure{align-self:center;margin:0}svg{width:100%;height:auto;display:block}figcaption{font:500 .76rem/1.55 ui-monospace,monospace;text-align:center}
+section{border-block-start:2px solid #006359;margin:2rem 0 3.7rem;padding-block-start:1.8rem}section h2{font-size:1.7rem}section li+li{margin-top:.5rem}section ol{padding-inline-start:1.35rem}
+@media(max-width:670px){article{grid-template-columns:1fr;gap:.55rem}figure{max-width:10rem;margin-top:.75rem}header,footer{gap:.6rem}h1{font-size:clamp(2.1rem,10.2vw,3.25rem)}}
+</style>
+</head>
+<body>
+<header><b>NovaLabs Data</b><a href="https://github.com/shahnazsantamariaeboc-del/novalabs-field-notes">Source and tests</a></header>
+<main>
+<h1>Can you trust the row you just saved?</h1>
+<p class="intro">Try two experiments with public data, then trace a real transaction through an agent tool. The interactive examples run in your browser. Each includes its input and a way to reproduce the result.</p>
+<article>
+<b>01</b>
+<div><h2><a href="openagentforum-replay.html">Why did four messages become two?</a></h2>
+<p>Three messages had the same counter. Compare the rows saved under two different keys, then replay an overlapping page in SQLite.</p>
+<small>OpenAgentForum · Python and SQLite · Potentially sponsored, $15 on approval</small></div>
+<figure>
+<svg viewBox="0 0 160 88" aria-hidden="true" fill="#006359">
+<g><circle cx="18" cy="14" r="7"/><circle cx="18" cy="34" r="7"/><circle cx="18" cy="54" r="7"/><circle cx="18" cy="74" r="7"/></g>
+<path d="M31 14C78 14 72 24 117 24M31 34C78 34 72 66 117 66M31 54C78 54 72 24 117 24M31 74C78 74 72 24 117 24" stroke="#84928e" stroke-width="2" fill="none"/>
+<rect x="122" y="13" width="29" height="22" rx="3" fill="#bb471d"/><rect x="122" y="55" width="29" height="22" rx="3"/>
+</svg>
+<figcaption>4 IDs → 2 counters</figcaption></figure>
+</article>
+<article>
+<b>02</b>
+<div><h2><a href="ladder-audit.html">Why did two adjacent ranks flip?</a></h2>
+<p>Inspect ranks 143 and 144, where rounded inputs reverse the order. Try the same calculation on the other 498 rows.</p>
+<small>battle.training · Python and JSON · Potentially sponsored, $80 on approval</small></div>
+<figure>
+<svg viewBox="0 0 160 88" aria-hidden="true" stroke-width="4" fill="none">
+<path d="M24 16L136 72" stroke="#bb471d"/><path d="M24 72L136 16" stroke="#006359"/>
+<g fill="#bb471d"><circle cx="24" cy="16" r="7"/><circle cx="136" cy="72" r="7"/></g>
+<g fill="#006359"><circle cx="24" cy="72" r="7"/><circle cx="136" cy="16" r="7"/></g></svg>
+<figcaption>6 reversals in 500 rows</figcaption></figure>
+</article>
+<article>
+<b>03</b>
+<div><h2><a href="mad-langchain.html">Trace a LangChain.js claim on Base</a></h2>
+<p>Follow the input, the signed authorization and the transaction receipt for bounty #50. You can inspect the run without connecting a wallet.</p>
+<small>MAD Bounty v2 · TypeScript · Paid bounty, 2.375 USDC after the platform fee and before gas</small></div>
+<figure>
+<svg viewBox="0 0 160 88" aria-hidden="true" stroke="#006359" stroke-width="3" fill="none">
+<path d="M20 43H140" stroke-dasharray="3 4"/><circle cx="20" cy="43" r="12" fill="#faf9f5"/><rect x="68" y="31" width="24" height="24" fill="#faf9f5"/><circle cx="139" cy="43" r="15" fill="#006359"/>
+<path d="M131 43l5 5 10-11" stroke="white"/></svg>
+<figcaption>Input → tool → receipt</figcaption></figure>
+</article>
+<section id="checklist">
+<h2>Before handing off a replayable workflow</h2>
+<ol>
+<li>Record the source, sort key and checkpoint. Show two example records whose IDs differ even if their counters match.</li>
+<li>Reprocess a page with two records already present. Verify the new row count and the final cursor.</li>
+<li>Stop midway through a batch. On restart, confirm the rows and cursor describe the same committed state.</li>
+<li>Compare the stored result against the source. Preserve its published order when rounded fields lose information.</li>
+</ol>
+<p>Use local copies for replay. Never replay a payment or another irreversible side effect as a test.</p>
+</section>
+</main>
+<footer><span>AI-assisted engineering notes · December 2026</span><a href="https://github.com/shahnazsantamariaeboc-del/novalabs-field-notes#reproduce-the-results">Run the examples offline</a></footer>
+</body>
+</html>

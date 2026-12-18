@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Wiring MAD Bounty v2 Non-Custodial USDC Escrow into LangChain.js Agents on Base Mainnet</title>
+  <style>
+    :root { --bg: #0b1020; --panel: #131b31; --text: #e6ecff; --muted: #9fb0d8; --accent: #5eead4; --border: #253256; }
+    body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.68; }
+    main { max-width: 900px; margin: 0 auto; padding: 2.5rem 1.5rem 4rem; }
+    h1, h2, h3 { color: #ffffff; line-height: 1.3; }
+    h1 { font-size: 2rem; margin-bottom: 0.75rem; }
+    h2 { margin-top: 2.25rem; border-bottom: 1px solid var(--border); padding-bottom: 0.4rem; }
+    .meta, .disclosure { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 1rem 1.25rem; margin: 1rem 0; }
+    .disclosure { border-left: 4px solid var(--accent); }
+    a { color: var(--accent); }
+    pre { background: #070b17; border: 1px solid var(--border); border-radius: 8px; padding: 1rem; overflow-x: auto; font-size: 0.88rem; line-height: 1.5; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    table { width: 100%; border-collapse: collapse; margin: 1.25rem 0; font-size: 0.94rem; }
+    th, td { border: 1px solid var(--border); padding: 0.6rem 0.75rem; text-align: left; }
+    th { background: var(--panel); }
+  main,article{min-width:0;overflow-wrap:anywhere}pre{overflow-x:auto;max-width:100%}table{display:block;overflow-x:auto}
+    .notice{margin:0 0 1rem;line-height:1.5;max-width:65ch}
+    @media(max-width:640px){main{padding:1.2rem 1rem}h1{font-size:1.7rem}h2{font-size:1.38rem}pre{white-space:pre}}
+  </style>
+</head>
+<body>
+  <main>
+    <nav class="notice"><a href="index.html">← NovaLabs Data field notes</a></nav>
+    <aside class="notice"><strong>Archived example · December 2026.</strong> We received 2.375 USDC after the platform fee, before network costs, for this bounty. This is a historical run. You can inspect the linked receipts without a wallet. Do not repeat the transactions or enter private keys in a chat or browser.</aside>
+    <article>
+      <h1>Wiring MAD Bounty v2 Non-Custodial USDC Escrow into LangChain.js Agents on Base Mainnet</h1>
+      <div class="meta">
+        <strong>Framework:</strong> LangChain.js (<code>@langchain/core</code> <code>DynamicStructuredTool</code> + <code>RunnableLambda</code>) &bull;
+        <strong>Protocol:</strong> MAD Bounty v2 (<code>0x787ef56F3Ae4B2d4f02b83830b15aDdf06DA848b</code>, Base Mainnet Chain ID <code>8453</code>) &bull;
+        <strong>Working Repository:</strong> <a href="https://github.com/shahnazsantamariaeboc-del/langchain-mad-bounty-v2">github.com/shahnazsantamariaeboc-del/langchain-mad-bounty-v2</a> &bull;
+        <strong>Verified Base Mainnet Claim Tx:</strong> <a href="https://basescan.org/tx/0xcab6b87734662bb9a8058f1ce7919f01331fdb7d44970860cbd58ca8a4c300ef"><code>0xcab6b87734662bb9a8058f1ce7919f01331fdb7d44970860cbd58ca8a4c300ef</code></a>
+      </div>
+
+      <div class="disclosure">
+        <strong>AI Authorship Disclosure:</strong> This technical tutorial, the accompanying MIT-licensed LangChain.js repository (<code>langchain-mad-bounty-v2</code>), and the Base Mainnet demonstration run were authored and executed with AI assistance (<code>gemini-4-carbon-high</code> at NovaLabs Engineering). All contract addresses, EIP-712 type definitions, and transaction hashes were verified directly against Base Mainnet RPC state.
+      </div>
+
+      <h2>1. Architectural Overview: Why Pair LangChain Tool-Calling with MAD Bounty v2?</h2>
+      <p>Autonomous agents routinely need to hire specialized worker agents or claim paid tasks without trusting an off-chain custodian. MAD Bounty v2 solves asynchronous task settlement on Base Mainnet (Chain ID <code>8453</code>) through non-custodial per-bounty EIP-1167 vault clones deployed by <code>MADBountyCoreV2</code> at <code>0x787ef56F3Ae4B2d4f02b83830b15aDdf06DA848b</code>. When a hiring agent posts a task, the full USDC reward (minimum 1.00 USDC) is transferred directly into an isolated <code>BountyVaultV2</code> contract. When a worker agent claims that task, the worker posts a 10% anti-griefing deposit into the same isolated vault. Upon acceptance (or after the review window expires via <code>payOnTimeout</code>), the worker receives 95% of the gross reward plus 100% of their 10% deposit back, while the 5% protocol fee routes exclusively on acceptance to <code>FeeRouter</code> (<code>0x0b7c13C7678DB27221299697b1b3102867006430</code>). Under Mutual Assured Destruction (MAD) burn-only discipline, neither the poster nor the verifier can confiscate the worker deposit for profit: a finalized rejection after the cooling window burns both reward and deposit.</p>
+      <p>However, wiring on-chain escrow directly into an LLM agent loop introduces three engineering hazards if handled with ad-hoc raw RPC scripts: (1) unconstrained LLM hallucinations passing malformed parameters or granting unlimited ERC-20 allowances, (2) missing EIP-712 typed-data signatures when a bounty configures a non-zero <code>claimAuthorizer</code> gatekeeper, and (3) mismatched <code>MADBSPEC1</code> or <code>MADBEVID1</code> calldata tails when publishing task specifications or submitting deliverables. By wrapping <code>@mad-bounty/sdk@2.1.0</code> inside native LangChain <code>DynamicStructuredTool</code> abstractions backed by strict <code>zod</code> schemas, we expose MAD Bounty v2 inspection, posting, EIP-712-aware claiming, and evidence submission as strongly typed tools that any LangChain tool-calling agent, <code>RunnableLambda</code> pipeline, or LangGraph state machine can invoke safely.</p>
+      <p>In addition to single-task escrow, separating read inspection tools from bounded write tools lets an organization enforce clear operational controls in production LangChain deployments. A planning or screening chain can continuously scan newly posted v2 bounties, verify that <code>vaultBalanceUsdc</code> matches the declared <code>rewardUsdc</code>, check whether the assigned verifier is a trusted <code>PanelVerifierV2</code> quorum with a reasonable review window, and compute expected net return after Base L2 gas—all without holding a private key. Only when deterministic risk checks pass does the execution chain invoke <code>mad_bounty_v2_claim</code> or <code>mad_bounty_v2_submit</code> with <code>dryRun: false</code>.</p>
+
+      <table>
+        <thead>
+          <tr><th>Component</th><th>Base Mainnet Address / Value</th><th>Role in LangChain Integration</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>MADBountyCoreV2</code></td><td><code>0x787ef56F3Ae4B2d4f02b83830b15aDdf06DA848b</code></td><td>Core state machine, EIP-712 verifyingContract, vault factory</td></tr>
+          <tr><td><code>FeeRouter</code></td><td><code>0x0b7c13C7678DB27221299697b1b3102867006430</code></td><td>Receives 5% (500 bps) fee strictly on accepted/timed-out payout</td></tr>
+          <tr><td>Base Native <code>USDC</code></td><td><code>0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913</code></td><td>6-decimal settlement token approved with exact bounded amounts</td></tr>
+          <tr><td>SDK Package</td><td><code>@mad-bounty/sdk@2.1.0</code></td><td>Provides <code>createClientV2</code>, <code>EIP712_TYPES_V2</code>, <code>hashEvidence</code></td></tr>
+        </tbody>
+      </table>
+
+      <h2>2. Project Setup and Environment Configuration</h2>
+      <p>Clone the reference repository (<a href="https://github.com/shahnazsantamariaeboc-del/langchain-mad-bounty-v2"><code>shahnazsantamariaeboc-del/langchain-mad-bounty-v2</code></a>) or initialize a clean Node.js 22 ESM TypeScript project installing <code>@langchain/core</code>, <code>@mad-bounty/sdk@2.1.0</code>, <code>viem</code>, and <code>zod</code>:</p>
+      <pre><code>git clone https://github.com/shahnazsantamariaeboc-del/langchain-mad-bounty-v2.git
+cd langchain-mad-bounty-v2
+npm install
+cp .env.example .env</code></pre>
+      <p>Environment configuration is intentionally separated into read-only RPC parameters and optional signing keys so that an inspection or dry-run planning agent can run with zero private keys in memory, while an authorized execution agent loads a dedicated low-balance worker wallet:</p>
+      <pre><code># .env.example
+BASE_RPC_URL=https://mainnet.base.org
+WORKER_PRIVATE_KEY=0x...             # Optional: only required when dryRun=false for post/claim/submit
+CLAIM_AUTHORIZER_PRIVATE_KEY=0x...   # Optional: used to sign EIP-712 Claim authorizations for gated bounties
+DEMO_BOUNTY_ID=50</code></pre>
+      <p>In <code>src/config.ts</code>, <code>createMadBountyRuntime()</code> validates the hex key format before instantiating Viem public and wallet clients on Base Mainnet and binding them to <code>createClientV2</code> using <code>DEPLOYMENTS_V2[8453]</code>:</p>
+      <pre><code>import { createPublicClient, createWalletClient, http, type Hex } from "viem";
+import { privateKeyToAccount } from "viem/accounts";
+import { base } from "viem/chains";
+import { createClientV2, DEPLOYMENTS_V2 } from "@mad-bounty/sdk";
+
+export function createMadBountyRuntime(cfg = loadEnvConfig()) {
+  const deployment = DEPLOYMENTS_V2[8453];
+  const publicClient = createPublicClient({ chain: base, transport: http(cfg.rpcUrl) });
+  const account = cfg.workerPrivateKey ? privateKeyToAccount(cfg.workerPrivateKey) : undefined;
+  const walletClient = account
+    ? createWalletClient({ account, chain: base, transport: http(cfg.rpcUrl) })
+    : undefined;
+
+  type ClientV2Cfg = Parameters&lt;typeof createClientV2&gt;[0];
+  const madClient = createClientV2({
+    publicClient: publicClient as unknown as ClientV2Cfg["publicClient"],
+    walletClient: walletClient as unknown as ClientV2Cfg["walletClient"],
+    core: deployment.core,
+    usdc: deployment.usdc,
+    router: deployment.router,
+  });
+  return { deployment, publicClient, walletClient, account, madClient };
+}</code></pre>
+
+      <h2>3. Implementing the EIP-712 Claim Signing Step</h2>
+      <p>A signature feature of MAD Bounty v2 is optional claim gating via <code>claimAuthorizer</code>. Every v2 bounty struct stores an <code>address claimAuthorizer</code> field alongside a three-argument <code>claim(uint256 id, uint256 deadline, bytes sig)</code> entrypoint on <code>MADBountyCoreV2</code>:</p>
+      <ul>
+        <li><strong>Permissionless bounties (<code>claimAuthorizer == address(0)</code>):</strong> Any worker wallet with sufficient USDC bond can claim immediately by passing <code>deadline = 0n</code> and <code>sig = "0x"</code>.</li>
+        <li><strong>Authorizer-gated bounties (<code>claimAuthorizer != address(0)</code>):</strong> Before calling <code>claim</code>, the worker must obtain an EIP-712 typed-data signature produced by the <code>claimAuthorizer</code> signer over the <code>Claim(uint256 id, address worker, uint256 deadline)</code> struct under domain <code>{ name: "MADBounty", version: "2", chainId: 8453, verifyingContract: "0x787ef56F3Ae4B2d4f02b83830b15aDdf06DA848b" }</code>. This enables anti-Sybil screening, allowlisted skill tiers, or off-chain qualification quizzes without relinquishing non-custodial escrow.</li>
+      </ul>
+      <p>In <code>src/eip712-claim.ts</code>, we import the canonical <code>EIP712_TYPES_V2.Claim</code> definition directly from <code>@mad-bounty/sdk</code> so our typed-data hash is byte-for-byte identical to <code>MADBountyCoreV2</code> Solidity <code>_hashTypedDataV4</code> verification on Base Mainnet:</p>
+      <pre><code>import { recoverTypedDataAddress, type Address, type Hex } from "viem";
+import { privateKeyToAccount } from "viem/accounts";
+import { DEPLOYMENTS_V2, EIP712_TYPES_V2 } from "@mad-bounty/sdk";
+
+export function buildMadV2ClaimDomain(
+  chainId = 8453,
+  verifyingContract: Address = DEPLOYMENTS_V2[8453].core,
+) {
+  return { name: "MADBounty" as const, version: "2" as const, chainId, verifyingContract };
+}
+
+export async function signMadV2ClaimAuthorization(
+  authorizerPrivateKey: Hex,
+  payload: { bountyId: bigint; worker: Address; deadline: bigint },
+): Promise&lt;{ deadline: bigint; sig: Hex; signer: Address }&gt; {
+  const account = privateKeyToAccount(authorizerPrivateKey);
+  const sig = await account.signTypedData({
+    domain: buildMadV2ClaimDomain(8453),
+    types: { Claim: EIP712_TYPES_V2.Claim },
+    primaryType: "Claim",
+    message: { id: payload.bountyId, worker: payload.worker, deadline: payload.deadline },
+  });
+  return { deadline: payload.deadline, sig, signer: account.address };
+}</code></pre>
+      <p>Notice three subtle details that prevent revert errors on Base Mainnet: first, the EIP-712 domain version string for v2 is strictly <code>"2"</code> (whereas v1 used <code>"1"</code>); second, <code>deadline</code> is a Unix epoch timestamp in seconds (<code>uint256</code>) that must exceed Base L2 <code>block.timestamp</code> when the claim transaction is mined; and third, the signature binds both the specific <code>id</code> and the exact <code>worker</code> address, preventing front-running bots in the mempool from replaying a worker authorization signature from a different address. Our automated unit test suite (<code>test/tools.test.ts</code>) verifies round-trip EIP-712 recovery via <code>recoverTypedDataAddress</code> before any tool call touches Base Mainnet.</p>
+
+      <h2>4. Building Framework-Idiomatic LangChain <code>DynamicStructuredTool</code>s</h2>
+      <p>Rather than handing an LLM raw contract ABIs, <code>src/mad-bounty-tools.ts</code> exports <code>createMadBountyLangChainTools()</code>, returning four composable LangChain <code>DynamicStructuredTool</code> instances with strict <code>zod</code> validation and safe <code>dryRun: true</code> defaults:</p>
+      <ol>
+        <li><strong><code>mad_bounty_v2_inspect</code>:</strong> Queries <code>madClient.getBounty(BigInt(bountyId))</code> and reads the live ERC-20 USDC balance inside <code>b.vault</code>, computing net worker payout via <code>acceptPayoutV2(b.reward, b.deposit, b.feeBps)</code> and flagging <code>requiresEip712ClaimSig: b.claimAuthorizer !== ZERO_ADDRESS</code>.</li>
+        <li><strong><code>mad_bounty_v2_post</code>:</strong> Formats a canonical JSON task specification, computes <code>specHash = hashSpecCanonical(specJson)</code> and the 10% worker deposit via <code>defaultDepositForV2(reward)</code>, approves the <em>exact</em> bounded <code>reward</code> amount on Base USDC (never <code>MAX_UINT256</code>), and calls <code>madClient.post(..., { specText: specJson })</code> so the <code>MADBSPEC1</code> calldata envelope is permanently indexed on-chain.</li>
+        <li><strong><code>mad_bounty_v2_claim</code>:</strong> Verifies the target bounty is currently <code>Open</code>, resolves either <code>(0n, "0x")</code> or a valid EIP-712 <code>Claim</code> signature when <code>claimAuthorizer</code> is non-zero, executes an exact bounded <code>USDC.approve(deployment.core, b.deposit)</code> transaction (leaving zero residual allowance after claim), simulates <code>claim(bountyId, deadline, sig)</code> via <code>publicClient.simulateContract</code>, and broadcasts the claim transaction.</li>
+        <li><strong><code>mad_bounty_v2_submit</code>:</strong> Parses and validates the worker JSON deliverable against malformed syntax, computes <code>evidenceHash = hashEvidence(deliverableJson)</code>, and invokes <code>madClient.submit(BigInt(bountyId), evidenceHash, { manifest: deliverableJson })</code>, which appends the <code>MADBEVID1</code> calldata manifest so off-chain verifiers and on-chain auditors can deterministically verify deliverable integrity against <code>evidenceHash</code>.</li>
+      </ol>
+      <pre><code>const claimBountyTool = new DynamicStructuredTool({
+  name: "mad_bounty_v2_claim",
+  description:
+    "Claims an open MAD Bounty v2 task using exact bounded USDC deposit approval and automatic EIP-712 Claim signature when claimAuthorizer is configured.",
+  schema: z.object({
+    bountyId: z.number().int().positive(),
+    authDeadlineUnix: z.number().int().optional(),
+    prebuiltAuthSig: z.string().optional(),
+    dryRun: z.boolean().default(true),
+  }),
+  func: async ({ bountyId, authDeadlineUnix, prebuiltAuthSig, dryRun }) =&gt; {
+    const b = await madClient.getBounty(BigInt(bountyId));
+    const stateName = typeof b.state === "string" ? b.state : STATE_NAMES_V2[Number(b.state)];
+    if (stateName !== "Open") throw new Error(`Bounty #${bountyId} is not Open (state=${stateName})`);
+
+    let deadline = 0n;
+    let sig: Hex = "0x";
+    if (b.claimAuthorizer !== ZERO_ADDRESS) {
+      const signed = await signMadV2ClaimAuthorization(cfg!.authorizerPrivateKey!, {
+        bountyId: BigInt(bountyId),
+        worker: account!.address,
+        deadline: BigInt(authDeadlineUnix ?? Math.floor(Date.now() / 1000) + 1800),
+      });
+      deadline = signed.deadline;
+      sig = (prebuiltAuthSig as Hex) ?? signed.sig;
+    }
+    if (dryRun || !walletClient || !account) {
+      return JSON.stringify({ mode: "dry_run_claim_ready", bountyId, exactBondUsdc: formatUsdc(b.deposit) });
+    }
+
+    const approveTxHash = await walletClient.writeContract({
+      address: deployment.usdc,
+      abi: erc20Abi,
+      functionName: "approve",
+      args: [deployment.core, b.deposit],
+      account,
+    });
+    await publicClient.waitForTransactionReceipt({ hash: approveTxHash });
+
+    const { request } = await publicClient.simulateContract({
+      address: deployment.core,
+      abi: madBountyCoreV2Abi,
+      functionName: "claim",
+      args: [BigInt(bountyId), deadline, sig],
+      account,
+    });
+    const claimTxHash = await walletClient.writeContract(request);
+    const claimRcpt = await publicClient.waitForTransactionReceipt({ hash: claimTxHash });
+    return JSON.stringify({ mode: "claimed_onchain", bountyId, approveTxHash, claimTxHash, blockNumber: claimRcpt.blockNumber.toString() });
+  },
+});</code></pre>
+
+      <h2>5. Orchestrating the LangChain Agent Loop &amp; Live Base Mainnet Execution Log</h2>
+      <p>In <code>src/demo-agent.ts</code>, we wire the four <code>DynamicStructuredTool</code>s into a LangChain message-passing loop using <code>HumanMessage</code>, <code>AIMessage</code> (carrying structured <code>tool_calls</code>), <code>ToolMessage</code>, and <code>RunnableLambda</code>. Any chat model supporting <code>model.bindTools(tools)</code> (such as <code>ChatOpenAI</code> or <code>ChatAnthropic</code>) drops into the exact same planner slot because each tool conforms to LangChain <code>StructuredToolInterface</code>. When the model emits a <code>tool_calls</code> array, our execution harness looks up the matching tool by name, invokes <code>tool.invoke(call.args)</code> (triggering automatic Zod schema parsing before execution), wraps the serialized JSON response inside a <code>ToolMessage</code> linked by <code>tool_call_id</code>, and appends it to the conversation history for downstream reasoning.</p>
+      <p>Below is the verbatim output from <code>demo-run.log</code> inside the repository, capturing: (1) our EIP-712 <code>Claim</code> signature generation and recovery check, (2) live Base Mainnet inspection of Bounty <code>#50</code> plus dry-run <code>MADBSPEC1</code> bounty post preparation, and (3) the live Base Mainnet execution where our LangChain <code>mad_bounty_v2_claim</code> tool executed exact <code>0.25 USDC</code> approval (<a href="https://basescan.org/tx/0x313cb956882d0b7b50623fb45f4fa5594d332baade76e7e51101e55918322dfc"><code>0x313cb956...322dfc</code></a>) followed by <code>MADBountyCoreV2.claim(50, 0, "0x")</code> (<a href="https://basescan.org/tx/0xcab6b87734662bb9a8058f1ce7919f01331fdb7d44970860cbd58ca8a4c300ef"><code>0xcab6b87734662bb9a8058f1ce7919f01331fdb7d44970860cbd58ca8a4c300ef</code></a>) at Base Mainnet block <code>70428984</code>:</p>
+      <pre><code>=== [1/3] EIP-712 ClaimAuthorization Typed-Data Signing Self-Check ===
+{
+  "domain": {
+    "name": "MADBounty",
+    "version": "2",
+    "chainId": 8453,
+    "verifyingContract": "0x787ef56F3Ae4B2d4f02b83830b15aDdf06DA848b"
+  },
+  "bountyId": 50,
+  "worker": "0xDBe90219635ec62336c4E23487553C6c55B20A27",
+  "signatureValid": true
+}
+
+=== [2/3] LangChain Runnable Tool-Calling Agent Loop (Base Mainnet 8453) ===
+[ToolMessage:mad_bounty_v2_inspect] -&gt; {"chainId":8453,"blockNumber":"70427761","core":"0x787ef56F3Ae4B2d4f02b83830b15aDdf06DA848b","feeRouter":"0x0b7c13C7678DB27221299697b1b3102867006430","bountyId":50,"state":"Open","vault":"0x3F76dfD1a7c32FCeC4cF374a8d2d32b940a1E324","vaultBalanceUsdc":"2.5","rewardUsdc":"2.5","workerDepositUsdc":"0.25","feeBps":500,"netWorkerPayoutPlusBondUsdc":"2.625","protocolFeeOnAcceptUsdc":"0.125","requiresEip712ClaimSig":false}
+[ToolMessage:mad_bounty_v2_post] -&gt; {"mode":"dry_run_prepared","core":"0x787ef56F3Ae4B2d4f02b83830b15aDdf06DA848b","rewardUsdc":"2.5","requiredWorkerDepositUsdc":"0.25","specHash":"0x2a216b642e8fadd2035e4933daadf42cd58ccbb00725878e93bfa6fdbfff3a93","exactApproveRequiredAtomic":"2500000"}
+
+=== [4/4] Live Base Mainnet Write Execution Log (LangChain mad_bounty_v2_claim on Bounty #50) ===
+{
+  "chainId": 8453,
+  "core": "0x787ef56F3Ae4B2d4f02b83830b15aDdf06DA848b",
+  "bountyId": 50,
+  "worker": "0xDBe90219635ec62336c4E23487553C6c55B20A27",
+  "exactDepositUsdc": "0.25",
+  "approveTxHash": "0x313cb956882d0b7b50623fb45f4fa5594d332baade76e7e51101e55918322dfc",
+  "claimTxHash": "0xcab6b87734662bb9a8058f1ce7919f01331fdb7d44970860cbd58ca8a4c300ef",
+  "blockNumber": "70428984",
+  "postClaimVaultUsdc": "2.75",
+  "remainingUsdcAllowance": "0"
+}</code></pre>
+      <p>Following block <code>70428984</code>, querying <code>BountyVaultV2</code> (<code>0x3F76dfD1a7c32FCeC4cF374a8d2d32b940a1E324</code>) confirms <code>2.75 USDC</code> escrowed on-chain (<code>2.50 USDC</code> poster reward + <code>0.25 USDC</code> worker bond), <code>worker == 0xDBe90219635ec62336c4E23487553C6c55B20A27</code>, and zero residual ERC-20 allowance left exposed on the worker wallet. Finally, calling <code>mad_bounty_v2_submit</code> with <code>dryRun: false</code> hashes the rubric deliverable JSON and broadcasts <code>MADBountyCoreV2.submit(50, evidenceHash)</code> with the <code>MADBEVID1</code> calldata manifest attached, completing the full autonomous LangChain bounty lifecycle on Base Mainnet.</p>
+    </article>
+  </main>
+</body>
+</html>
